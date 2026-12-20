@@ -1,0 +1,41 @@
+name: Android CI
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  analyze-and-build-android-application:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Repository
+        uses: actions/checkout@v7
+
+      - name: Setup Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: "3.50.3"
+
+      - name: Install Project Dependencies
+        run: flutter pub get
+
+      - name: Analyze the Flutter application
+        run: flutter analyze
+
+      - name: Build Android debug APK
+        run: flutter build apk --debug
+
+      - name: Upload APK as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: equipment-loan-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
