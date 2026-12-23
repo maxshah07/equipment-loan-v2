@@ -1,5 +1,6 @@
 import 'package:equipment_loan_v1_starter_app/json_functions/json_load_save.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
+import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 
@@ -73,6 +74,10 @@ class _LoanDeskState extends State<LoanDesk> {
   JSONLoadSave? jsonLoadSave;
   bool saving = false;
   List<Loan> loans = [];
+  List<Borrower> borrowers = [
+    Borrower(userId: 'USR-001', fullName: 'John Borg'),
+    Borrower(userId: 'USR-002', fullName: 'John Borg'),
+  ];
 
   @override
   void initState() {
@@ -212,6 +217,56 @@ class _LoanDeskState extends State<LoanDesk> {
     );
   }
 
+  Widget buildUsers() {
+    return Column(
+      children: [
+        FilledButton(
+          onPressed: () async {
+            final String? fullName = await Navigator.push(
+              context,
+              MaterialPageRoute<String>(
+                builder: (context) => const AddUserScreen(),
+              ),
+            );
+
+            if (fullName == null || !mounted) {
+              return;
+            }
+
+            final Borrower borrower = Borrower.create(fullName: fullName);
+
+            setState(() {
+              borrowers.add(borrower);
+            });
+          },
+          child: Text("Add User"),
+        ),
+        Expanded(child: buildUsersList()),
+      ],
+    );
+  }
+
+  Widget buildUsersList() {
+    if (borrowers.isEmpty) {
+      return const Text("No Users.");
+    }
+
+    return ListView.builder(
+      itemCount: borrowers.length,
+      padding: EdgeInsets.all(12),
+      itemBuilder: (context, index) {
+        final Borrower borrower = borrowers[index];
+
+        return Card(
+          child: ListTile(
+            title: Text(borrower.fullName),
+            subtitle: Text(borrower.userId),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
@@ -235,11 +290,7 @@ class _LoanDeskState extends State<LoanDesk> {
           ),
         ),
         body: TabBarView(
-          children: [
-            buildCatalogue(),
-            buildLoans(),
-            const Center(child: Text("Users")),
-          ],
+          children: [buildCatalogue(), buildLoans(), buildUsers()],
         ),
       ),
     );
@@ -250,5 +301,57 @@ class _LoanDeskState extends State<LoanDesk> {
     final date = formats.formatMediumDate(dt);
     final time = formats.formatTimeOfDay(TimeOfDay.fromDateTime(dt));
     return '$date at $time';
+  }
+}
+
+class AddUserScreen extends StatefulWidget {
+  const AddUserScreen({super.key});
+
+  @override
+  State<AddUserScreen> createState() {
+    return _AddUserScreenState();
+  }
+}
+
+class _AddUserScreenState extends State<AddUserScreen> {
+  final _formKey = GlobalKey<FormState>();
+  String fullName = "";
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Add User")),
+      body: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Form(
+          key: _formKey,
+          child: Column(
+            children: [
+              TextFormField(
+                decoration: const InputDecoration(labelText: 'Full Name'),
+                autovalidateMode: AutovalidateMode.onUserInteraction,
+                validator: (value) {
+                  if (value == null || value.trim().isEmpty) {
+                    return "Enter a Full Name";
+                  }
+
+                  return null;
+                },
+                onSaved: (value) => fullName = value!.trim(),
+              ),
+              FilledButton(
+                onPressed: () {
+                  if (_formKey.currentState!.validate()) {
+                    _formKey.currentState!.save();
+                    Navigator.pop(context, fullName);
+                  }
+                },
+                child: Text("Save"),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

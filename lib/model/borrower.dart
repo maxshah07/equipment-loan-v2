@@ -1,0 +1,11 @@
+import 'package:uuid/uuid.dart';
+
+final _uuid = const Uuid();
+
+class Borrower {
+  final String userId;
+  final String fullName;
+
+  Borrower({required this.userId, required this.fullName});
+  Borrower.create({required this.fullName}) : userId = _uuid.v4();
+}
