@@ -16,8 +16,25 @@ void main() {
   runApp(const MainApp());
 }
 
-class MainApp extends StatelessWidget {
+class MainApp extends StatefulWidget {
   const MainApp({super.key});
+
+  @override
+  State<MainApp> createState() {
+    return _MainAppState();
+  }
+}
+
+class _MainAppState extends State<MainApp> {
+  ThemeMode themeMode = ThemeMode.light;
+
+  void toggleTheme() {
+    setState(() {
+      themeMode = themeMode == ThemeMode.light
+          ? ThemeMode.dark
+          : ThemeMode.light;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,16 +43,22 @@ class MainApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorSchemeSeed: Colors.deepPurple,
-        brightness:
-            Brightness.dark, // dark theme base on the colour seed deepPurple
+        brightness: Brightness.light,
       ),
-      home: LoanDesk(),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.deepPurple,
+        brightness: Brightness.dark,
+      ),
+      themeMode: themeMode,
+      home: LoanDesk(onToggleTheme: toggleTheme),
     );
   }
 }
 
 class LoanDesk extends StatefulWidget {
-  const LoanDesk({super.key});
+  final VoidCallback onToggleTheme;
+
+  const LoanDesk({super.key, required this.onToggleTheme});
 
   @override
   State<LoanDesk> createState() {
@@ -196,6 +219,13 @@ class _LoanDeskState extends State<LoanDesk> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text("Equipment Loan"),
+          actions: [
+            IconButton(
+              onPressed: widget.onToggleTheme,
+              icon: const Icon(Icons.brightness_6),
+              tooltip: "Toggle App Theme",
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: "Catalogue"),
