@@ -47,7 +47,6 @@ class _LoanDeskState extends State<LoanDesk> {
   //switch to generate 200 entries for profiling and testing
   var largeCatalogue = true;
 
-  int screen = 0;
   JSONLoadSave? jsonLoadSave;
   bool saving = false;
   List<Loan> loans = [];
@@ -192,21 +191,26 @@ class _LoanDeskState extends State<LoanDesk> {
 
   @override
   Widget build(BuildContext context) {
-    final title = screen == 0 ? 'Catalogue' : 'Loans';
-    return Scaffold(
-      appBar: AppBar(title: Text('$title · Version 1')),
-      body: screen == 0 ? buildCatalogue() : buildLoans(),
-
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: screen,
-        onDestinationSelected: (value) => setState(() => screen = value),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.inventory_2),
-            label: 'Catalogue',
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text("Equipment Loan"),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: "Catalogue"),
+              Tab(text: "Loans"),
+              Tab(text: "Users"),
+            ],
           ),
-          NavigationDestination(icon: Icon(Icons.schedule), label: 'Loans'),
-        ],
+        ),
+        body: TabBarView(
+          children: [
+            buildCatalogue(),
+            buildLoans(),
+            const Center(child: Text("Users")),
+          ],
+        ),
       ),
     );
   }
