@@ -8,4 +8,6 @@ class Borrower {
 
   Borrower({required this.userId, required this.fullName});
   Borrower.create({required this.fullName}) : userId = _uuid.v4();
+
+  Map<String, String> toMap() => {'userId': userId, 'fullName': fullName};
 }

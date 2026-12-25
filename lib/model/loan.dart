@@ -8,6 +8,7 @@ class Loan {
   final DateTime borrowedDateTime;
   final DateTime dueDateTime;
   final String? userId;
+  final String? filename;
 
   Loan.load({
     required this.loanId,
@@ -15,6 +16,7 @@ class Loan {
     required this.dueDateTime,
     required this.itemId,
     this.userId,
+    this.filename,
   });
 
   Loan({
@@ -22,6 +24,7 @@ class Loan {
     required this.dueDateTime,
     required this.itemId,
     required String uId,
+    this.filename,
   }) : loanId = _uuid.v4(),
        userId = uId;
 
@@ -31,6 +34,7 @@ class Loan {
     borrowedDateTime: DateTime.parse(json['borrowedDateTime'] as String),
     dueDateTime: DateTime.parse(json['dueDateTime'] as String),
     userId: json['userId'] as String?,
+    filename: json['filename'] as String?,
   );
 
   Map<String, Object?> toJson() => {
@@ -39,5 +43,6 @@ class Loan {
     'borrowedDateTime': borrowedDateTime.toString(),
     'dueDateTime': dueDateTime.toString(),
     'userId': userId,
+    'filename': filename,
   };
 }

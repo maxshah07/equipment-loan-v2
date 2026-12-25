@@ -2,6 +2,7 @@ import 'package:equipment_loan_v1_starter_app/json_functions/json_load_save.dart
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
+import 'package:equipment_loan_v1_starter_app/storage/loan_database.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 
@@ -94,6 +95,12 @@ class _LoanDeskState extends State<LoanDesk> {
 
   Future<void> load() async {
     try {
+      await LoanDatabase.init();
+
+      if (kDebugMode) {
+        debugPrint('Hive initialised successfully');
+      }
+
       final openedJSON = await JSONLoadSave.open();
       final savedLoans = await openedJSON.read();
       if (!mounted) return;
@@ -111,6 +118,52 @@ class _LoanDeskState extends State<LoanDesk> {
 
       if (!mounted) return;
       //setState(() => loadError = 'Could not open saved loans.');
+    }
+  }
+
+  Future<bool> persistBorrower(Borrower borrower) async {
+    if (saving) return false;
+
+    setState(() => saving = true);
+
+    try {
+      await LoanDatabase.saveBorrower(borrower);
+      return true;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save borrower. Try Again.')),
+        );
+      }
+
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+      }
+    }
+  }
+
+  Future<bool> persistLoan(Loan loan) async {
+    if (saving) return false;
+
+    setState(() => saving = true);
+
+    try {
+      await LoanDatabase.saveLoan(loan);
+      return true;
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to save loan. Try Again.')),
+        );
+      }
+
+      return false;
+    } finally {
+      if (mounted) {
+        setState(() => saving = false);
+      }
     }
   }
 
@@ -190,7 +243,16 @@ class _LoanDeskState extends State<LoanDesk> {
       dueDateTime: borrowedDateTime.add(const Duration(hours: 48)),
       uId: borrowerId,
     );
-    await save([...loans, loan]);
+
+    bool success = await persistLoan(loan);
+
+    if (!success || !mounted) {
+      return;
+    }
+
+    setState(() {
+      loans.add(loan);
+    });
   }
 
   bool isOnLoan(String itemId) => loans.any((loan) => loan.itemId == itemId);
@@ -280,6 +342,12 @@ class _LoanDeskState extends State<LoanDesk> {
 
             final Borrower borrower = Borrower.create(fullName: fullName);
 
+            bool success = await persistBorrower(borrower);
+
+            if (!success || !mounted) {
+              return;
+            }
+
             setState(() {
               borrowers.add(borrower);
             });
@@ -327,11 +395,19 @@ class _LoanDeskState extends State<LoanDesk> {
                   return;
                 }
 
+                Borrower updatedBorrower = Borrower(
+                  userId: borrower.userId,
+                  fullName: fullName,
+                );
+
+                bool success = await persistBorrower(updatedBorrower);
+
+                if (!success || !mounted) {
+                  return;
+                }
+
                 setState(() {
-                  borrowers[position] = Borrower(
-                    userId: borrower.userId,
-                    fullName: fullName,
-                  );
+                  borrowers[position] = updatedBorrower;
                 });
               },
               icon: Icon(Icons.edit),
