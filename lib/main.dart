@@ -148,12 +148,37 @@ class _LoanDeskState extends State<LoanDesk> {
   }
 
   Future<void> borrow(String itemId) async {
-    // if (saving || isOnLoan(itemId)) return;
+    final String? borrowerId = await Navigator.push(
+      context,
+      MaterialPageRoute<String>(
+        builder: (context) =>
+            SelectBorrowScreen(itemId: itemId, borrowers: borrowers),
+      ),
+    );
+
+    if (borrowerId == null || !mounted) {
+      return;
+    }
+
+    final bool borrowerExists = borrowers.any(
+      (borrower) => borrower.userId == borrowerId,
+    );
+
+    if (!borrowerExists) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected borrower could not be found.')),
+      );
+      return;
+    }
+
+    if (saving || isOnLoan(itemId)) return;
+
     final borrowedDateTime = DateTime.now();
     final loan = Loan(
       itemId: itemId,
       borrowedDateTime: borrowedDateTime,
       dueDateTime: borrowedDateTime.add(const Duration(hours: 48)),
+      uId: borrowerId,
     );
     await save([...loans, loan]);
   }
@@ -195,18 +220,28 @@ class _LoanDeskState extends State<LoanDesk> {
   }
 
   Widget buildLoans() {
-    // Convert the map entries to a list once before building
-
     if (loans.isEmpty) return const Center(child: Text('No active loans'));
+
     return ListView.builder(
       itemCount: loans.length,
       padding: const EdgeInsets.all(12),
       itemBuilder: (context, index) {
         var loan = loans[index];
+
+        final position = borrowers.indexWhere(
+          (borrower) => borrower.userId == loan.userId,
+        );
+
+        final String borrowerName = position == -1
+            ? "Unknown User"
+            : borrowers[position].fullName;
+
         return Card(
           child: ListTile(
             title: Text(equipment[loan.itemId] ?? loan.itemId),
-            subtitle: Text('Due ${formatDueTime(loan.dueDateTime)}'),
+            subtitle: Text(
+              '$borrowerName${loan.userId == null ? "" : ' (${loan.userId})'}\nDue ${formatDueTime(loan.dueDateTime)}',
+            ),
             trailing: TextButton(
               onPressed: saving ? null : () => returnLoan(loan),
               child: const Text('Return'),
@@ -225,7 +260,7 @@ class _LoanDeskState extends State<LoanDesk> {
             final String? fullName = await Navigator.push(
               context,
               MaterialPageRoute<String>(
-                builder: (context) => const AddUserScreen(),
+                builder: (context) => const UserFormScreen(),
               ),
             );
 
@@ -261,6 +296,37 @@ class _LoanDeskState extends State<LoanDesk> {
           child: ListTile(
             title: Text(borrower.fullName),
             subtitle: Text(borrower.userId),
+            trailing: IconButton(
+              onPressed: () async {
+                final String? fullName = await Navigator.push(
+                  context,
+                  MaterialPageRoute<String>(
+                    builder: (context) => UserFormScreen(borrower: borrower),
+                  ),
+                );
+
+                if (fullName == null || !mounted) {
+                  return;
+                }
+
+                final position = borrowers.indexWhere(
+                  (b) => b.userId == borrower.userId,
+                );
+
+                if (position == -1) {
+                  return;
+                }
+
+                setState(() {
+                  borrowers[position] = Borrower(
+                    userId: borrower.userId,
+                    fullName: fullName,
+                  );
+                });
+              },
+              icon: Icon(Icons.edit),
+              tooltip: "Edit User",
+            ),
           ),
         );
       },
@@ -304,23 +370,26 @@ class _LoanDeskState extends State<LoanDesk> {
   }
 }
 
-class AddUserScreen extends StatefulWidget {
-  const AddUserScreen({super.key});
+class UserFormScreen extends StatefulWidget {
+  final Borrower? borrower;
+  const UserFormScreen({super.key, this.borrower});
 
   @override
-  State<AddUserScreen> createState() {
-    return _AddUserScreenState();
+  State<UserFormScreen> createState() {
+    return _UserFormScreenState();
   }
 }
 
-class _AddUserScreenState extends State<AddUserScreen> {
+class _UserFormScreenState extends State<UserFormScreen> {
   final _formKey = GlobalKey<FormState>();
   String fullName = "";
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Add User")),
+      appBar: AppBar(
+        title: Text(widget.borrower == null ? "Add User" : "Edit User"),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(12),
         child: Form(
@@ -329,6 +398,7 @@ class _AddUserScreenState extends State<AddUserScreen> {
             children: [
               TextFormField(
                 decoration: const InputDecoration(labelText: 'Full Name'),
+                initialValue: widget.borrower?.fullName,
                 autovalidateMode: AutovalidateMode.onUserInteraction,
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -351,6 +421,72 @@ class _AddUserScreenState extends State<AddUserScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class SelectBorrowScreen extends StatefulWidget {
+  final String itemId;
+  final List<Borrower> borrowers;
+
+  const SelectBorrowScreen({
+    super.key,
+    required this.itemId,
+    required this.borrowers,
+  });
+
+  @override
+  State<StatefulWidget> createState() {
+    return _SelectBorrowScreenState();
+  }
+}
+
+class _SelectBorrowScreenState extends State<SelectBorrowScreen> {
+  String? selectedBorrowerId;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text("Select Borrower")),
+      floatingActionButton: FilledButton(
+        onPressed: selectedBorrowerId == null
+            ? null
+            : () => Navigator.pop(context, selectedBorrowerId),
+        child: const Text("Continue"),
+      ),
+      body: Column(
+        children: [
+          Text(equipment[widget.itemId] ?? "Unknown Equipment"),
+          Text(widget.itemId),
+          Expanded(
+            child: widget.borrowers.isEmpty
+                ? const Center(child: Text("No Users."))
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
+                    itemCount: widget.borrowers.length,
+                    itemBuilder: (context, index) {
+                      final Borrower borrower = widget.borrowers[index];
+                      final bool isSelected =
+                          selectedBorrowerId == borrower.userId;
+
+                      return Card(
+                        child: ListTile(
+                          title: Text(borrower.fullName),
+                          subtitle: Text(borrower.userId),
+                          trailing: isSelected ? const Icon(Icons.check) : null,
+                          selected: isSelected,
+                          onTap: () {
+                            setState(() {
+                              selectedBorrowerId = borrower.userId;
+                            });
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
       ),
     );
   }
