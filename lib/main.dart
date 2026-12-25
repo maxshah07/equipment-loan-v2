@@ -1,4 +1,5 @@
 import 'package:equipment_loan_v1_starter_app/json_functions/json_load_save.dart';
+import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
 import 'package:material_ui/material_ui.dart';
@@ -172,6 +173,15 @@ class _LoanDeskState extends State<LoanDesk> {
     }
 
     if (saving || isOnLoan(itemId)) return;
+
+    if (activeLoanCount(loans, borrowerId) >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selected borrower already has 2 active loans.'),
+        ),
+      );
+      return;
+    }
 
     final borrowedDateTime = DateTime.now();
     final loan = Loan(
