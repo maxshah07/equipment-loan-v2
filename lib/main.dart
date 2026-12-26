@@ -1,4 +1,3 @@
-import 'package:equipment_loan_v1_starter_app/json_functions/json_load_save.dart';
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
@@ -73,13 +72,12 @@ class _LoanDeskState extends State<LoanDesk> {
   //switch to generate 200 entries for profiling and testing
   var largeCatalogue = true;
 
-  JSONLoadSave? jsonLoadSave;
-  bool saving = false;
   List<Loan> loans = [];
-  List<Borrower> borrowers = [
-    Borrower(userId: 'USR-001', fullName: 'John Borg'),
-    Borrower(userId: 'USR-002', fullName: 'John Borg'),
-  ];
+  List<Borrower> borrowers = [];
+  List<Loan> unresolvedLoans = [];
+  bool loading = true;
+  String? loadError;
+  bool saving = false;
 
   @override
   void initState() {
@@ -94,22 +92,28 @@ class _LoanDeskState extends State<LoanDesk> {
   }
 
   Future<void> load() async {
+    setState(() {
+      loading = true;
+      loadError = null;
+    });
+
     try {
       await LoanDatabase.init();
+      await LoanDatabase.migrateLegacyLoans();
 
-      if (kDebugMode) {
-        debugPrint('Hive initialised successfully');
+      final savedBorrowers = LoanDatabase.loadBorrowers();
+      final savedLoans = LoanDatabase.loadLoans();
+      final savedUnresolvedLoans = LoanDatabase.loadUnresolvedLoans();
+
+      if (!mounted) {
+        return;
       }
 
-      final openedJSON = await JSONLoadSave.open();
-      final savedLoans = await openedJSON.read();
-      if (!mounted) return;
       setState(() {
-        jsonLoadSave = openedJSON;
-        if (kDebugMode) {
-          debugPrint('Successfully loaded ${savedLoans.length} loans');
-        }
+        borrowers = savedBorrowers;
         loans = savedLoans;
+        unresolvedLoans = savedUnresolvedLoans;
+        loading = false;
       });
     } catch (e) {
       if (kDebugMode) {
@@ -117,7 +121,11 @@ class _LoanDeskState extends State<LoanDesk> {
       }
 
       if (!mounted) return;
-      //setState(() => loadError = 'Could not open saved loans.');
+
+      setState(() {
+        loadError = 'Could not open saved loans.';
+        loading = false;
+      });
     }
   }
 
@@ -160,40 +168,6 @@ class _LoanDeskState extends State<LoanDesk> {
       }
 
       return false;
-    } finally {
-      if (mounted) {
-        setState(() => saving = false);
-      }
-    }
-  }
-
-  Future<void> save(List<Loan> updated) async {
-    if (jsonLoadSave == null || saving) return;
-
-    setState(() => saving = true);
-
-    try {
-      await jsonLoadSave!.write(updated);
-
-      if (!mounted) return;
-
-      setState(() {
-        loans = updated;
-      });
-
-      if (kDebugMode) {
-        debugPrint('Successfully saved ${loans.length} loans');
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Error saving loans: $e');
-      }
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save the change. Try again.')),
-      );
     } finally {
       if (mounted) {
         setState(() => saving = false);
@@ -259,7 +233,36 @@ class _LoanDeskState extends State<LoanDesk> {
 
   Future<void> returnLoan(Loan loan) async {
     if (saving) return;
-    await save(loans.where((entry) => entry.itemId != loan.itemId).toList());
+
+    setState(() {
+      saving = true;
+    });
+
+    try {
+      await LoanDatabase.deleteLoan(loan);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        loans.removeWhere((l) => l.loanId == loan.loanId);
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Couldn't return loan. Try Again.")),
+        );
+      }
+
+      return;
+    } finally {
+      if (mounted) {
+        setState(() {
+          saving = false;
+        });
+      }
+    }
   }
 
   Widget buildCatalogue() {
@@ -280,7 +283,7 @@ class _LoanDeskState extends State<LoanDesk> {
             ),
 
             trailing: TextButton(
-              onPressed: saving || jsonLoadSave == null || isOnLoan(item.key)
+              onPressed: saving || isOnLoan(item.key)
                   ? null
                   : () => borrow(item.key),
               child: const Text('Borrow'),
@@ -421,6 +424,24 @@ class _LoanDeskState extends State<LoanDesk> {
 
   @override
   Widget build(BuildContext context) {
+    if (loading) {
+      return Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    if (loadError != null) {
+      return Scaffold(
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(loadError!),
+              FilledButton(onPressed: load, child: Text('Retry')),
+            ],
+          ),
+        ),
+      );
+    }
+
     return DefaultTabController(
       length: 3,
       child: Scaffold(

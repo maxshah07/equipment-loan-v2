@@ -10,4 +10,11 @@ class Borrower {
   Borrower.create({required this.fullName}) : userId = _uuid.v4();
 
   Map<String, String> toMap() => {'userId': userId, 'fullName': fullName};
+
+  factory Borrower.fromMap(Map<String, dynamic> map) {
+    return Borrower(
+      userId: map['userId'] as String,
+      fullName: map['fullName'] as String,
+    );
+  }
 }
