@@ -1,3 +1,4 @@
+import 'package:equipment_loan_v1_starter_app/condition_photo_screen.dart';
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
@@ -175,6 +176,32 @@ class _LoanDeskState extends State<LoanDesk> {
     }
   }
 
+  Borrower? validateBorrow(String itemId, String borrowerId) {
+    final int borrowerIndex = borrowers.indexWhere(
+      (borrower) => borrower.userId == borrowerId,
+    );
+
+    if (borrowerIndex == -1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Selected borrower could not be found.')),
+      );
+      return null;
+    }
+
+    if (saving || isOnLoan(itemId)) return null;
+
+    if (activeLoanCount(loans, borrowerId) >= 2) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Selected borrower already has 2 active loans.'),
+        ),
+      );
+      return null;
+    }
+
+    return borrowers[borrowerIndex];
+  }
+
   Future<void> borrow(String itemId) async {
     final String? borrowerId = await Navigator.push(
       context,
@@ -188,27 +215,26 @@ class _LoanDeskState extends State<LoanDesk> {
       return;
     }
 
-    final bool borrowerExists = borrowers.any(
-      (borrower) => borrower.userId == borrowerId,
+    final Borrower? borrower = validateBorrow(itemId, borrowerId);
+
+    if (borrower == null) return;
+
+    final ConditionPhotoResult? result = await Navigator.push(
+      context,
+      MaterialPageRoute<ConditionPhotoResult>(
+        builder: (context) => ConditionPhotoScreen(
+          itemId: itemId,
+          itemName: equipment[itemId] ?? itemId,
+          borrowerName: borrower.fullName,
+        ),
+      ),
     );
 
-    if (!borrowerExists) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Selected borrower could not be found.')),
-      );
+    if (result == null || !mounted) {
       return;
     }
 
-    if (saving || isOnLoan(itemId)) return;
-
-    if (activeLoanCount(loans, borrowerId) >= 2) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Selected borrower already has 2 active loans.'),
-        ),
-      );
-      return;
-    }
+    if (validateBorrow(itemId, borrowerId) == null) return;
 
     final borrowedDateTime = DateTime.now();
     final loan = Loan(
