@@ -1,10 +1,16 @@
+import 'dart:io';
+
+import 'package:equipment_loan_v1_starter_app/condition_photo.dart';
 import 'package:equipment_loan_v1_starter_app/condition_photo_screen.dart';
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
 import 'package:equipment_loan_v1_starter_app/storage/loan_database.dart';
+import 'package:equipment_loan_v1_starter_app/view_condition_photo_screen.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
 
 var equipment = <String, String>{
   'ACM-01': 'Action Camera',
@@ -153,12 +159,19 @@ class _LoanDeskState extends State<LoanDesk> {
     }
   }
 
-  Future<bool> persistLoan(Loan loan) async {
+  Future<bool> persistLoan(Loan loan, XFile? photo) async {
     if (saving) return false;
 
     setState(() => saving = true);
 
     try {
+      final String? filename = loan.filename;
+
+      if (photo != null && filename != null) {
+        ConditionPhoto photoService = ConditionPhoto();
+        await photoService.saveConditionPhoto(photo, filename);
+      }
+
       await LoanDatabase.saveLoan(loan);
       return true;
     } catch (e) {
@@ -236,15 +249,18 @@ class _LoanDeskState extends State<LoanDesk> {
 
     if (validateBorrow(itemId, borrowerId) == null) return;
 
+    final String? filename = result.photo == null ? null : const Uuid().v4();
+
     final borrowedDateTime = DateTime.now();
     final loan = Loan(
       itemId: itemId,
       borrowedDateTime: borrowedDateTime,
       dueDateTime: borrowedDateTime.add(const Duration(hours: 48)),
       uId: borrowerId,
+      filename: filename,
     );
 
-    bool success = await persistLoan(loan);
+    bool success = await persistLoan(loan, result.photo);
 
     if (!success || !mounted) {
       return;
@@ -289,6 +305,49 @@ class _LoanDeskState extends State<LoanDesk> {
         });
       }
     }
+  }
+
+  Future<void> viewConditionPhoto(Loan loan, String borrowerName) async {
+    final String? filename = loan.filename;
+
+    if (filename == null) return;
+
+    ConditionPhoto photoService = ConditionPhoto();
+    File? photo;
+
+    try {
+      photo = await photoService.loadConditionPhoto(filename);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text("Failed to load condition photo.")),
+        );
+      }
+      return;
+    }
+
+    if (!mounted) return;
+
+    if (photo == null) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("Couldn't retrieve photo.")));
+      return;
+    }
+
+    final File loadedPhoto = photo;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (context) => ViewConditionPhotoScreen(
+          itemId: loan.itemId,
+          itemName: equipment[loan.itemId] ?? loan.itemId,
+          borrowerName: borrowerName,
+          photo: loadedPhoto,
+        ),
+      ),
+    );
   }
 
   Widget buildCatalogue() {
@@ -343,6 +402,15 @@ class _LoanDeskState extends State<LoanDesk> {
             subtitle: Text(
               '$borrowerName${loan.userId == null ? "" : ' (${loan.userId})'}\nDue ${formatDueTime(loan.dueDateTime)}',
             ),
+            leading: loan.filename != null
+                ? IconButton(
+                    icon: const Icon(Icons.photo),
+                    tooltip: "View condition photo",
+                    onPressed: saving
+                        ? null
+                        : () => viewConditionPhoto(loan, borrowerName),
+                  )
+                : null,
             trailing: TextButton(
               onPressed: saving ? null : () => returnLoan(loan),
               child: const Text('Return'),
