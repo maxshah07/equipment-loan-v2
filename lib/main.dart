@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:equipment_loan_v1_starter_app/condition_photo.dart';
 import 'package:equipment_loan_v1_starter_app/condition_photo_screen.dart';
+import 'package:equipment_loan_v1_starter_app/loan_notifications.dart';
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
 import 'package:equipment_loan_v1_starter_app/model/borrower.dart';
@@ -103,6 +104,18 @@ class _LoanDeskState extends State<LoanDesk> {
       loading = true;
       loadError = null;
     });
+
+    try {
+      final result = await LoanNotifications.init();
+
+      if (kDebugMode) {
+        debugPrint('Notifications initialised: $result');
+      }
+    } catch (e) {
+      if (kDebugMode) {
+        debugPrint('Error initialising notifications: $e');
+      }
+    }
 
     try {
       await LoanDatabase.init();
