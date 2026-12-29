@@ -186,6 +186,31 @@ class _LoanDeskState extends State<LoanDesk> {
       }
 
       await LoanDatabase.saveLoan(loan);
+
+      bool scheduled = false;
+
+      try {
+        scheduled = await LoanNotifications.scheduleReminder(
+          loan,
+          equipment[loan.itemId] ?? loan.itemId,
+          demo: kDebugMode && const bool.fromEnvironment('DEMO_REMINDERS'),
+        );
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error scheduling reminder: $e');
+        }
+      }
+
+      if (!scheduled && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              "Loan saved, but the reminder couldn't be scheduled.",
+            ),
+          ),
+        );
+      }
+
       return true;
     } catch (e) {
       if (mounted) {
@@ -295,6 +320,24 @@ class _LoanDeskState extends State<LoanDesk> {
 
     try {
       await LoanDatabase.deleteLoan(loan);
+
+      try {
+        await LoanNotifications.cancelReminder(loan.loanId);
+      } catch (e) {
+        if (kDebugMode) {
+          debugPrint('Error cancelling the reminder: $e');
+        }
+
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                "Equipment returned, but the reminder couldn't be cancelled.",
+              ),
+            ),
+          );
+        }
+      }
 
       if (!mounted) {
         return;
