@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:equipment_loan_v1_starter_app/condition_photo.dart';
 import 'package:equipment_loan_v1_starter_app/condition_photo_screen.dart';
+import 'package:equipment_loan_v1_starter_app/loan_analytics.dart';
 import 'package:equipment_loan_v1_starter_app/loan_notifications.dart';
 import 'package:equipment_loan_v1_starter_app/loan_rules.dart';
 import 'package:equipment_loan_v1_starter_app/model/loan.dart';
@@ -12,6 +13,9 @@ import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
 
 var equipment = <String, String>{
   'ACM-01': 'Action Camera',
@@ -22,7 +26,13 @@ var equipment = <String, String>{
   'GIM-01': 'Handheld gimbal',
 };
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  if (Platform.isAndroid) {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  }
   runApp(const MainApp());
 }
 
@@ -187,6 +197,8 @@ class _LoanDeskState extends State<LoanDesk> {
 
       await LoanDatabase.saveLoan(loan);
 
+      await LoanAnalytics.logEvent("item_borrowed");
+
       bool scheduled = false;
 
       try {
@@ -319,7 +331,14 @@ class _LoanDeskState extends State<LoanDesk> {
     });
 
     try {
+      final confirmed = await confirmReturn(loan);
+
+      if (!mounted || confirmed != true) return;
+      if (!loans.any((entry) => entry.loanId == loan.loanId)) return;
+
       await LoanDatabase.deleteLoan(loan);
+
+      await LoanAnalytics.logEvent("item_returned");
 
       try {
         await LoanNotifications.cancelReminder(loan.loanId);
@@ -402,6 +421,28 @@ class _LoanDeskState extends State<LoanDesk> {
           borrowerName: borrowerName,
           photo: loadedPhoto,
         ),
+      ),
+    );
+  }
+
+  Future<bool?> confirmReturn(Loan loan) {
+    final itemName = equipment[loan.itemId] ?? loan.itemId;
+
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Return equipment?'),
+        content: Text('Mark $itemName as returned?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Return'),
+          ),
+        ],
       ),
     );
   }
