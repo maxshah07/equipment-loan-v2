@@ -476,6 +476,18 @@ class _LoanDeskState extends State<LoanDesk> {
     );
   }
 
+  final _uuidRegex = RegExp(
+    r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+    caseSensitive: false,
+  );
+
+  String? spokenBorrowerId(String? userId) {
+    if (userId != null && _uuidRegex.hasMatch(userId)) {
+      return userId.substring(0, 8);
+    }
+    return userId;
+  }
+
   Widget buildLoans() {
     if (loans.isEmpty) return const Center(child: Text('No active loans'));
 
@@ -498,6 +510,8 @@ class _LoanDeskState extends State<LoanDesk> {
             title: Text(equipment[loan.itemId] ?? loan.itemId),
             subtitle: Text(
               '$borrowerName${loan.userId == null ? "" : ' (${loan.userId})'}\nDue ${formatDueTime(loan.dueDateTime)}',
+              semanticsLabel:
+                  '$borrowerName${loan.userId == null ? "" : ' (${spokenBorrowerId(loan.userId)})'}\nDue ${formatDueTime(loan.dueDateTime)}',
             ),
             leading: loan.filename != null
                 ? IconButton(
@@ -510,7 +524,11 @@ class _LoanDeskState extends State<LoanDesk> {
                 : null,
             trailing: TextButton(
               onPressed: saving ? null : () => returnLoan(loan),
-              child: const Text('Return'),
+              child: Text(
+                'Return',
+                semanticsLabel:
+                    'Return ${equipment[loan.itemId] ?? loan.itemId}',
+              ),
             ),
           ),
         );
